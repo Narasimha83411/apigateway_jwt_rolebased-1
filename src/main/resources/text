@@ -1,0 +1,105 @@
+server:
+  port: 1111
+
+spring:
+  application:
+    name: apigatewayjwt
+
+  cloud:
+    gateway:
+      routes:
+        - id: studentms
+          uri: lb://STUDENTMS
+          predicates:
+            - Path=/student/**
+        - id: addressms
+          uri: lb://ADDRESSMS
+          predicates:
+            - Path=/address/**
+        - id: auth-service
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/auth/**
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty.http.client: DEBUG
+
+jwt:
+  secret: N3JzY2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZg==
+
+security:
+  rules:
+    - path: /student/**
+      authority: ADMIN
+    - path: /address/**
+      authority: USER
+    - path: /auth/**
+      authority: PUBLIC
+      ----------------------------------------
+      @Configuration
+      @EnableWebFluxSecurity
+      public class SecurityConfig {
+
+          private final JwtUtill jwtUtill;
+          private final SecurityProperties securityProperties;
+
+          public SecurityConfig(JwtUtill jwtUtill, SecurityProperties securityProperties) {
+              this.jwtUtill = jwtUtill;
+              this.securityProperties = securityProperties;
+          }
+
+          @Bean
+          public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+              AuthenticationWebFilter jwtAuthFilter =
+                      new AuthenticationWebFilter(new JwtReactiveAuthenticationManager(jwtUtill));
+              jwtAuthFilter.setServerAuthenticationConverter(new JwtAuthenticationConverter());
+
+              return http
+                      .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                      .authorizeExchange(exchanges -> {
+                          securityProperties.getRules().forEach(rule ->
+                                  exchanges.pathMatchers(rule.getPath()).hasAuthority(rule.getAuthority())
+                          );
+                          exchanges.pathMatchers("/auth/**").permitAll();
+                          exchanges.anyExchange().authenticated();
+                      })
+                      .addFilterAt(jwtAuthFilter, SecurityWebFiltersOrder.AUTHENTICATION)
+                      .build();
+          }
+      }
+      -----------------------------------------------------
+      @Configuration
+      @ConfigurationProperties(prefix = "security")
+      public class SecurityProperties {
+          private List<Rule> rules = new ArrayList<>();
+
+          public List<Rule> getRules() {
+              return rules;
+          }
+
+          public void setRules(List<Rule> rules) {
+              this.rules = rules;
+          }
+
+          public static class Rule {
+              private String path;
+              private String authority;
+
+              public String getPath() { return path; }
+              public void setPath(String path) { this.path = path; }
+
+              public String getAuthority() { return authority; }
+              public void setAuthority(String authority) { this.authority = authority; }
+          }
+      }

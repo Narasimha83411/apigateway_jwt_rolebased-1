@@ -1,0 +1,52 @@
+server:
+  port: 1111
+
+spring:
+  application:
+    name: apigatewayjwt
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: studentms
+              uri: lb://STUDENTMS
+              predicates:
+                - Path=/student/**
+
+            - id: addressms
+              uri: lb://ADDRESSMS
+              predicates:
+                - Path=/address/**
+
+            - id: auth-service
+              uri: lb://AUTH-SERVICE
+              predicates:
+                - Path=/auth/**
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty.http.client: DEBUG
+
+jwt:
+  secret: N3JzY2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZ2ZzZg==
+
+security:
+  rules:
+    - path: /student/**
+      authorities: [ADMIN, USER]
+    - path: /address/**
+      authorities: [ADMIN, USER]
+    - path: /auth/**
+      authorities: [PUBLIC]
